@@ -4,7 +4,7 @@ When considering solutions, use context7 to search for best practices and high q
 
 Always use ultrathink
 
-## Current Phase: Step 5 — Audio Concatenation
+## Current Phase: All steps complete
 
 ## Project Scope
 
@@ -29,7 +29,7 @@ Always use ultrathink
 - Select a voice (e.g. `alloy`, `coral`, `nova`) — audition before committing to a full run.
 - **Why**: `gpt-4o-mini-tts` produces natural-sounding speech, outputs MP3 directly, and is simple to call via the Python SDK. Open-source alternatives (Coqui, Bark) require GPU, more setup, and generally lower quality for long-form narration. Cost is ~$0.015/1K chars.
 
-### Step 5: Audio Concatenation
+### Step 5: Audio Concatenation ✅
 - Combine per-chunk MP3 files into one MP3 per chapter using **ffmpeg** (via **pydub**).
 - Output: `chapter-01.mp3`, `chapter-02.mp3`, etc.
 - **Why**: Each API call produces a separate MP3 for one chunk. ffmpeg can concatenate MP3s without re-encoding (lossless join). pydub is a Python wrapper that makes this easy to script.
