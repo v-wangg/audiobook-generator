@@ -73,7 +73,7 @@ def main():
     book = extract_book(pdf_path, toc_path=args.toc_path)
 
     # Create output directory
-    output_dir = Path("output") / book["title"]
+    output_dir = Path("outputs") / book["title"]
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Filter out chapters marked as skip in the TOC sidecar
@@ -87,13 +87,29 @@ def main():
             print(f"  Skipping: {ch['title']} (marked skip in TOC)")
     print()
 
+    # Write raw extracted text
+    raw_dir = output_dir / "raw-text"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    for i, chapter in enumerate(book["chapters"], 1):
+        (raw_dir / f"chapter-{i:02d}.txt").write_text(chapter["text"])
+
+    # Clean text
     for chapter in book["chapters"]:
         chapter["text"] = clean_text(chapter["text"], chapter_title=chapter["title"])
+
+    # Write cleaned text
+    cleaned_dir = output_dir / "cleaned-text"
+    cleaned_dir.mkdir(parents=True, exist_ok=True)
+    for i, chapter in enumerate(book["chapters"], 1):
+        (cleaned_dir / f"chapter-{i:02d}.txt").write_text(chapter["text"])
 
     if args.chunk_only or args.generate_audio:
         max_chunk_size = 0
         total_chunks = 0
         total_chars = 0
+
+        chunks_dir = output_dir / "chunked-text"
+        chunks_dir.mkdir(parents=True, exist_ok=True)
 
         for i, chapter in enumerate(book["chapters"], 1):
             chunks = chunk_text(chapter["text"])
@@ -101,7 +117,7 @@ def main():
 
             for j, chunk in enumerate(chunks, 1):
                 filename = f"chapter-{i:02d}-chunk-{j:03d}.txt"
-                (output_dir / filename).write_text(chunk)
+                (chunks_dir / filename).write_text(chunk)
                 max_chunk_size = max(max_chunk_size, len(chunk))
                 total_chars += len(chunk)
 
@@ -120,9 +136,10 @@ def main():
                 return
 
             print(f"\nGenerating audio with voice '{args.voice}'...\n")
-            audio_dir = output_dir
+            audio_dir = output_dir / "audio"
+            audio_dir.mkdir(parents=True, exist_ok=True)
             stats = generate_audio_for_book(
-                chunks_dir=output_dir,
+                chunks_dir=chunks_dir,
                 audio_dir=audio_dir,
                 voice=args.voice,
                 instructions=args.instructions,
@@ -137,13 +154,9 @@ def main():
                     print(f"  {name}: {err}")
     else:
         for i, chapter in enumerate(book["chapters"], 1):
-            filename = f"chapter-{i:02d}.txt"
-            filepath = output_dir / filename
-            filepath.write_text(chapter["text"])
-
             print(f"  {i:2d}. {chapter['title']}")
             print(f"      Pages {chapter['start_page']}–{chapter['end_page']}, "
-                  f"{len(chapter['text']):,} chars → {filename}")
+                  f"{len(chapter['text']):,} chars")
 
     print(f"\nOutput written to {output_dir}/")
 
