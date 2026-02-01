@@ -8,8 +8,13 @@ from openai import OpenAI
 from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn, MofNCompleteColumn
 
 VALID_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"]
-DEFAULT_VOICE = "nova"
+DEFAULT_VOICE = "sage"
 DEFAULT_MODEL = "gpt-4o-mini-tts"
+DEFAULT_INSTRUCTIONS = (
+    "Read this as an audiobook narrator. Use a warm, conversational, steady pace. "
+    "Speak clearly and naturally, as if explaining ideas to a curious friend. "
+    "Pause briefly at paragraph breaks. Do not sound overly enthusiastic or dramatic."
+)
 COST_PER_1K_CHARS_USD = 0.015
 USD_TO_AUD = 1.60
 

@@ -13,6 +13,7 @@ from audiobook_generator.clean import clean_text
 from audiobook_generator.extract import extract_book
 from audiobook_generator.concat import concatenate_book
 from audiobook_generator.tts import (
+    DEFAULT_INSTRUCTIONS,
     DEFAULT_MODEL,
     DEFAULT_VOICE,
     VALID_VOICES,
@@ -58,7 +59,9 @@ def main():
     parser.add_argument("--audition", metavar="CHUNK_FILE",
                         help="Generate audio for a single chunk file to test a voice")
     parser.add_argument("--instructions", default=None,
-                        help="Voice direction string for gpt-4o-mini-tts")
+                        help="Voice direction string for gpt-4o-mini-tts "
+                        "(default narrator instructions used for --generate-audio; "
+                        "no default for --audition)")
     parser.add_argument("--concatenate", action="store_true",
                         help="Concatenate per-chunk MP3s into per-chapter MP3s")
     parser.add_argument("--all", action="store_true",
@@ -173,11 +176,12 @@ def main():
             print(f"\nGenerating audio with voice '{args.voice}'...\n")
             audio_dir = output_dir / "audio-chunked"
             audio_dir.mkdir(parents=True, exist_ok=True)
+            instructions = args.instructions if args.instructions is not None else DEFAULT_INSTRUCTIONS
             stats = generate_audio_for_book(
                 chunks_dir=chunks_dir,
                 audio_dir=audio_dir,
                 voice=args.voice,
-                instructions=args.instructions,
+                instructions=instructions,
                 skip_existing=not args.no_resume,
             )
 

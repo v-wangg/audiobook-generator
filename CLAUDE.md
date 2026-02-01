@@ -26,7 +26,7 @@ Always use ultrathink
 
 ### Step 4: Audio Generation ✅
 - Use **OpenAI TTS** (`gpt-4o-mini-tts` model) to convert each chunk to MP3.
-- Select a voice (e.g. `alloy`, `coral`, `nova`) — audition before committing to a full run.
+- Default voice: `sage`. Default narrator instructions are applied automatically during `--generate-audio` (warm, conversational, steady pace). Audition mode (`--audition`) uses no instructions by default for clean voice testing. Both can be overridden via `--voice` and `--instructions`.
 - **Why**: `gpt-4o-mini-tts` produces natural-sounding speech, outputs MP3 directly, and is simple to call via the Python SDK. Open-source alternatives (Coqui, Bark) require GPU, more setup, and generally lower quality for long-form narration. Cost is ~$0.015/1K chars.
 
 ### Step 5: Audio Concatenation ✅
