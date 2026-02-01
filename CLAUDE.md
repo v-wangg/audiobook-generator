@@ -4,18 +4,18 @@ When considering solutions, use context7 to search for best practices and high q
 
 Always use ultrathink
 
-## Current Phase: Step 2 — Chapter Segmentation
+## Current Phase: Step 4 — Audio Generation
 
 ## Project Scope
 
-### Step 1: PDF Text Extraction
+### Step 1: PDF Text Extraction ✅
 - Use **PyMuPDF** to extract text from the PDF.
 - Extract the table of contents via `doc.get_toc()` to identify chapter boundaries (title + starting page number).
 - Map each chapter to its page range.
 - **Manual TOC sidecar**: For PDFs without an embedded TOC, create a `.toc.json` file next to the PDF with the same base name (e.g. `book.pdf` → `book.toc.json`). The JSON is a list of `{"title": str, "start_page": int}` objects — `end_page` is computed automatically from the next entry's `start_page` (last chapter runs to end of document). The sidecar is auto-discovered if it exists alongside the PDF, or can be passed explicitly via `--toc <path>`. Priority order: explicit `--toc` flag → auto-discovered `.toc.json` sidecar → embedded PDF TOC → treat entire book as one chapter.
 - **Why**: PyMuPDF is the most mature Python PDF library and provides `get_toc()` for structured chapter metadata without guessing. Per-page text extraction maps naturally to chapter segmentation. Many PDFs (especially scanned or self-published books) lack an embedded TOC, so the JSON sidecar provides a simple manual override.
 
-### Step 2: Chapter Segmentation
+### Step 2: Chapter Segmentation ✅
 - Using the TOC page ranges, extract text per chapter.
 - Clean the text: strip headers/footers, page numbers, and formatting artifacts that would sound wrong when read aloud.
 - **Why**: PDFs store visual layout, not semantic text — repeated headers, footers, page numbers, and hyphenated line breaks get baked into extracted text and would be read aloud verbatim by TTS if not stripped.
@@ -37,7 +37,7 @@ Always use ultrathink
 - **Chapter 1 is acknowledgments, chapter 24 is an appendix summary**: These are not narrative content. May want a mechanism to tag/skip non-narrative chapters.
 - **Footers not stripped**: `strip_page_boundaries` handles running headers (matching chapter title) but not repeated footer lines (author name, book title on alternating pages).
 
-### Step 3: Text Chunking
+### Step 3: Text Chunking ✅
 - Split each chapter's text into chunks under 4096 characters, respecting sentence boundaries.
 - **Why**: OpenAI's TTS API has a 4096-character-per-request limit. Splitting on sentence boundaries avoids cutting sentences in half, which would produce awkward audio with unnatural pauses or clipped words.
 
