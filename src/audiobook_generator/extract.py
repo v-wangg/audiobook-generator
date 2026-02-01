@@ -22,11 +22,14 @@ def load_manual_toc(toc_path: str | Path, page_count: int) -> list[dict]:
             end_page = entries[i + 1]["start_page"] - 1
         else:
             end_page = page_count
-        chapters.append({
+        chapter = {
             "title": entry["title"],
             "start_page": entry["start_page"],
             "end_page": end_page,
-        })
+        }
+        if entry.get("skip"):
+            chapter["skip"] = True
+        chapters.append(chapter)
 
     return chapters
 

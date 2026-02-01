@@ -5,16 +5,57 @@ from pathlib import Path
 from audiobook_generator.chunk import chunk_text
 from audiobook_generator.clean import clean_text
 from audiobook_generator.extract import extract_book
+from audiobook_generator.tts import (
+    DEFAULT_MODEL,
+    DEFAULT_VOICE,
+    VALID_VOICES,
+    estimate_cost,
+    generate_audio_for_book,
+    get_client,
+    synthesize_chunk,
+)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Extract chapters from a PDF book.")
-    parser.add_argument("pdf_path", help="Path to the PDF file")
+    parser.add_argument("pdf_path", nargs="?", default=None, help="Path to the PDF file")
     parser.add_argument("--toc", dest="toc_path", default=None,
                         help="Path to a manual TOC JSON file (auto-discovered if not provided)")
     parser.add_argument("--chunk-only", action="store_true",
                         help="Chunk cleaned text into TTS-sized pieces and write chunk files")
+    parser.add_argument("--generate-audio", action="store_true",
+                        help="Generate audio for all chunks after extraction and chunking")
+    parser.add_argument("--voice", choices=VALID_VOICES, default=DEFAULT_VOICE,
+                        help=f"TTS voice to use (default: {DEFAULT_VOICE})")
+    parser.add_argument("--audition", metavar="CHUNK_FILE",
+                        help="Generate audio for a single chunk file to test a voice")
+    parser.add_argument("--instructions", default=None,
+                        help="Voice direction string for gpt-4o-mini-tts")
+    parser.add_argument("--no-resume", action="store_true",
+                        help="Regenerate all chunks even if MP3 already exists")
     args = parser.parse_args()
+
+    # --- Audition mode: generate one chunk and exit ---
+    if args.audition:
+        chunk_path = Path(args.audition)
+        if not chunk_path.exists():
+            print(f"File not found: {chunk_path}")
+            sys.exit(1)
+        text = chunk_path.read_text().strip()
+        if not text:
+            print("Chunk file is empty.")
+            sys.exit(1)
+        mp3_path = chunk_path.with_suffix(".mp3")
+        print(f"Voice: {args.voice}")
+        print(f"Generating audio for {chunk_path.name} ({len(text):,} chars)...")
+        client = get_client()
+        synthesize_chunk(client, text, mp3_path, voice=args.voice, instructions=args.instructions)
+        print(f"Audio written to {mp3_path}")
+        return
+
+    # --- Normal mode: require PDF path ---
+    if not args.pdf_path:
+        parser.error("pdf_path is required (unless using --audition)")
 
     pdf_path = args.pdf_path
     if not Path(pdf_path).exists():
@@ -31,16 +72,24 @@ def main():
     output_dir = Path("output") / book["title"]
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    # Filter out chapters marked as skip in the TOC sidecar
+    skipped = [ch for ch in book["chapters"] if ch.get("skip")]
+    book["chapters"] = [ch for ch in book["chapters"] if not ch.get("skip")]
+
     print(f"Book: {book['title']}")
     print(f"Chapters: {len(book['chapters'])}")
+    if skipped:
+        for ch in skipped:
+            print(f"  Skipping: {ch['title']} (marked skip in TOC)")
     print()
 
     for chapter in book["chapters"]:
         chapter["text"] = clean_text(chapter["text"], chapter_title=chapter["title"])
 
-    if args.chunk_only:
+    if args.chunk_only or args.generate_audio:
         max_chunk_size = 0
         total_chunks = 0
+        total_chars = 0
 
         for i, chapter in enumerate(book["chapters"], 1):
             chunks = chunk_text(chapter["text"])
@@ -50,12 +99,38 @@ def main():
                 filename = f"chapter-{i:02d}-chunk-{j:03d}.txt"
                 (output_dir / filename).write_text(chunk)
                 max_chunk_size = max(max_chunk_size, len(chunk))
+                total_chars += len(chunk)
 
             print(f"  {i:2d}. {chapter['title']}")
             print(f"      Pages {chapter['start_page']}–{chapter['end_page']}, "
                   f"{len(chapter['text']):,} chars → {len(chunks)} chunks")
 
         print(f"\n{total_chunks} total chunks, max size {max_chunk_size:,} chars")
+
+        if args.generate_audio:
+            cost_aud = estimate_cost(total_chars)
+            print(f"\nEstimated cost: A${cost_aud:.2f} ({total_chars:,} chars)")
+            confirm = input("Proceed with audio generation? [y/N] ").strip().lower()
+            if confirm != "y":
+                print("Aborted.")
+                return
+
+            print(f"\nGenerating audio with voice '{args.voice}'...\n")
+            audio_dir = output_dir
+            stats = generate_audio_for_book(
+                chunks_dir=output_dir,
+                audio_dir=audio_dir,
+                voice=args.voice,
+                instructions=args.instructions,
+                skip_existing=not args.no_resume,
+            )
+
+            print(f"\nDone. Generated: {stats['generated']}, "
+                  f"skipped: {stats['skipped']}, failed: {stats['failed']}")
+            if stats["errors"]:
+                print("Errors:")
+                for name, err in stats["errors"]:
+                    print(f"  {name}: {err}")
     else:
         for i, chapter in enumerate(book["chapters"], 1):
             filename = f"chapter-{i:02d}.txt"

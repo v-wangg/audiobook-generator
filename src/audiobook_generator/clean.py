@@ -91,6 +91,33 @@ def strip_page_boundaries(text: str, chapter_title: str | None = None) -> str:
     return text
 
 
+def strip_footers(text: str) -> str:
+    """Remove repeated footer lines (author name, book title, etc.).
+
+    After page numbers are stripped, footers appear as short lines that
+    repeat many times throughout the text. Detect lines ≤60 chars that
+    appear 3+ times and don't end with sentence punctuation — these are
+    almost certainly running footers, not content.
+    """
+    lines = text.split("\n")
+    counts: dict[str, int] = {}
+    for line in lines:
+        stripped = line.strip()
+        if stripped and len(stripped) <= 60:
+            counts[stripped] = counts.get(stripped, 0) + 1
+
+    footer_lines = set()
+    for line_text, count in counts.items():
+        if count >= 3 and not line_text.rstrip().endswith((".", "!", "?", '"', "'")):
+            footer_lines.add(line_text)
+
+    if not footer_lines:
+        return text
+
+    result = [line for line in lines if line.strip() not in footer_lines]
+    return "\n".join(result)
+
+
 def downcase_allcaps_headers(text: str) -> str:
     """Convert ALL CAPS section headers to title case.
 
@@ -147,6 +174,19 @@ def strip_inline_figure_refs(text: str) -> str:
     ``twenty (Figure 1)`` that remain in the text.
     """
     return re.sub(r"\s*\(Figure\s+\d+\)", "", text)
+
+
+def strip_at_mentions(text: str) -> str:
+    """Remove Twitter handles / @-mentions that TTS reads awkwardly.
+
+    Matches ``@username`` with optional surrounding parentheses like
+    ``(@rdkhatch)``. Preserves email addresses (``user@domain.com``)
+    by requiring whitespace or start-of-string before the ``@``.
+    """
+    text = re.sub(r"(?<=\s)\(?@\w+\)?", "", text)
+    text = re.sub(r"^(\(?@\w+\)?)", "", text)
+    text = re.sub(r"  +", " ", text)
+    return text
 
 
 def strip_urls(text: str) -> str:
@@ -249,11 +289,14 @@ def clean_text(text: str, chapter_title: str | None = None) -> str:
     1.   fix_exclamation_spaces — must run first so all patterns match real spaces
     2.   strip_page_boundaries — remove page numbers and running headers (needs
          intact line structure, must run before rejoin_broken_lines)
+    2.1  strip_footers — remove repeated footer lines (benefits from page numbers
+         already being gone)
     2.5  downcase_allcaps_headers — headers are line-based, must run before
          line-rejoining transforms
     2.7  strip_part_dividers — structural blocks, needs intact line structure
     3.   strip_figure_captions — remove visual element descriptions (line-based)
     3.5  strip_inline_figure_refs — remove inline (Figure N) references
+    3.7  strip_at_mentions — remove @handles before URL stripping
     4.   strip_urls — remove URLs before fragment rejoining so URL lines don't
          break up word-per-line runs
     5.   rejoin_fragmented_lines — rejoin word-per-line narrow-column fragments
@@ -265,10 +308,12 @@ def clean_text(text: str, chapter_title: str | None = None) -> str:
     """
     text = fix_exclamation_spaces(text)
     text = strip_page_boundaries(text, chapter_title)
+    text = strip_footers(text)
     text = downcase_allcaps_headers(text)
     text = strip_part_dividers(text)
     text = strip_figure_captions(text)
     text = strip_inline_figure_refs(text)
+    text = strip_at_mentions(text)
     text = strip_urls(text)
     text = rejoin_fragmented_lines(text)
     text = rejoin_broken_lines(text)

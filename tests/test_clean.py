@@ -8,7 +8,9 @@ from audiobook_generator.clean import (
     normalize_whitespace,
     rejoin_broken_lines,
     rejoin_fragmented_lines,
+    strip_at_mentions,
     strip_figure_captions,
+    strip_footers,
     strip_footnote_markers,
     strip_inline_figure_refs,
     strip_italic_parens,
@@ -421,3 +423,91 @@ class TestCleanTextIntegration:
         result = clean_text(text)
         assert "Part II" not in result
         assert "Demand and Competition" not in result
+
+    def test_pipeline_strips_at_mentions(self):
+        text = "follow him (@rdkhatch) for updates"
+        result = clean_text(text)
+        assert "@rdkhatch" not in result
+
+    def test_pipeline_strips_footers(self):
+        text = "Paragraph one.\nAlan Klement\nMore text.\nAlan Klement\nFinal.\nAlan Klement\n"
+        result = clean_text(text)
+        assert "Alan Klement" not in result
+
+
+class TestStripAtMentions:
+    def test_standalone_parens_handle(self):
+        text = "follow him (@rdkhatch) for updates"
+        result = strip_at_mentions(text)
+        assert "@rdkhatch" not in result
+        assert "follow him for updates" == result.strip()
+
+    def test_inline_handle(self):
+        text = "follow me @jack on Twitter"
+        result = strip_at_mentions(text)
+        assert "@jack" not in result
+        assert "follow me on Twitter" == result.strip()
+
+    def test_bare_handle(self):
+        text = "reach out to @someone today"
+        result = strip_at_mentions(text)
+        assert "@someone" not in result
+
+    def test_preserves_email(self):
+        text = "email user@domain.com for help"
+        result = strip_at_mentions(text)
+        assert "user@domain.com" in result
+
+    def test_handle_at_start(self):
+        text = "@handle is the founder"
+        result = strip_at_mentions(text)
+        assert "@handle" not in result
+        assert "is the founder" in result
+
+    def test_no_double_spaces(self):
+        text = "before (@handle) after"
+        result = strip_at_mentions(text)
+        assert "  " not in result
+
+
+class TestStripFooters:
+    def test_removes_repeated_author_name(self):
+        lines = ["Paragraph one.", "Alan Klement", "More text.",
+                 "Alan Klement", "Final.", "Alan Klement"]
+        text = "\n".join(lines)
+        result = strip_footers(text)
+        assert "Alan Klement" not in result
+        assert "Paragraph one." in result
+        assert "More text." in result
+
+    def test_removes_repeated_book_title(self):
+        lines = ["Text.", "When Coffee and Kale Compete",
+                 "More.", "When Coffee and Kale Compete",
+                 "End.", "When Coffee and Kale Compete"]
+        text = "\n".join(lines)
+        result = strip_footers(text)
+        assert "When Coffee and Kale Compete" not in result
+
+    def test_preserves_lines_appearing_twice(self):
+        text = "Hello\nWorld\nHello\nEnd."
+        result = strip_footers(text)
+        assert result == text
+
+    def test_preserves_sentence_ending_lines(self):
+        """Lines ending with sentence punctuation are content, not footers."""
+        lines = ["Start.", "This is content.", "Middle.",
+                 "This is content.", "End.", "This is content."]
+        text = "\n".join(lines)
+        result = strip_footers(text)
+        assert "This is content." in result
+
+    def test_preserves_long_lines(self):
+        long_line = "A" * 61
+        lines = ["Start.", long_line, "Middle.", long_line, "End.", long_line]
+        text = "\n".join(lines)
+        result = strip_footers(text)
+        assert long_line in result
+
+    def test_no_footers_returns_unchanged(self):
+        text = "Just normal text.\nWith lines.\nNothing repeated."
+        assert strip_footers(text) == text
