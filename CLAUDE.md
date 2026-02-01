@@ -22,10 +22,10 @@ Always use ultrathink
 
 #### Step 2 — Remaining Issues (found in output review)
 
-**High priority:**
-- **Endnotes/bibliography chapters contain URLs**: Chapters 25-26 are entirely footnotes with URLs (e.g. `https://goo.gl/k3EG5d`) that TTS would spell out character by character. These chapters should be excluded or have URLs stripped.
-- **Fragmented word-per-line text in notes**: The PDF's narrow-column layout for endnotes produces single-word lines (`Donald\nNorman's\nHuman-centered\ndesign\nconsidered\nharmful`) that TTS would read with unnatural pauses. `rejoin_broken_lines` only handles `-\n` and `—\n`, not general narrow-column reflow.
-- **Truncated decimal numbers**: Extraction artifacts like `$2. billion` (should be `$2.x billion`) and `114. million` — TTS reads these as "two period billion." Likely caused by PDF text extraction splitting a number across elements.
+**High priority:** ✅ All resolved.
+- ~~**Endnotes/bibliography chapters contain URLs**: Chapters 25-26 are entirely footnotes with URLs (e.g. `https://goo.gl/k3EG5d`) that TTS would spell out character by character. These chapters should be excluded or have URLs stripped.~~
+- ~~**Fragmented word-per-line text in notes**: The PDF's narrow-column layout for endnotes produces single-word lines (`Donald\nNorman's\nHuman-centered\ndesign\nconsidered\nharmful`) that TTS would read with unnatural pauses. `rejoin_broken_lines` only handles `-\n` and `—\n`, not general narrow-column reflow.~~
+- ~~**Truncated decimal numbers**: Extraction artifacts like `$2. billion` (should be `$2.x billion`) and `114. million` — TTS reads these as "two period billion." Likely caused by PDF text extraction splitting a number across elements.~~
 
 **Medium priority:**
 - **Inline `(Figure N)` references**: `strip_figure_captions` removes `FIGURE N.` caption blocks but not inline references like `"twenty (Figure 1)"`. Figures have no audio equivalent — meaningless to a listener.
