@@ -8,7 +8,7 @@ from openai import OpenAI
 from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn, MofNCompleteColumn
 
 VALID_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"]
-DEFAULT_VOICE = "sage"
+DEFAULT_VOICE = "coral"
 DEFAULT_MODEL = "gpt-4o-mini-tts"
 DEFAULT_INSTRUCTIONS = (
     "Read this as an audiobook narrator. Use a warm, conversational, steady pace. "
