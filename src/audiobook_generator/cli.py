@@ -87,7 +87,9 @@ def main():
         if not text:
             print("Chunk file is empty.")
             sys.exit(1)
-        mp3_path = chunk_path.with_suffix(".mp3")
+        audition_dir = chunk_path.parent / "audition"
+        audition_dir.mkdir(parents=True, exist_ok=True)
+        mp3_path = audition_dir / chunk_path.with_suffix(".mp3").name
         print(f"Voice: {args.voice}")
         print(f"Generating audio for {chunk_path.name} ({len(text):,} chars)...")
         client = get_client()
