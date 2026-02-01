@@ -2,6 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from audiobook_generator.clean import clean_text
 from audiobook_generator.extract import extract_book
 
 
@@ -30,6 +31,9 @@ def main():
     print(f"Book: {book['title']}")
     print(f"Chapters: {len(book['chapters'])}")
     print()
+
+    for chapter in book["chapters"]:
+        chapter["text"] = clean_text(chapter["text"], chapter_title=chapter["title"])
 
     for i, chapter in enumerate(book["chapters"], 1):
         filename = f"chapter-{i:02d}.txt"
