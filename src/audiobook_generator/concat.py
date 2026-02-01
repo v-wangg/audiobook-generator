@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from pydub import AudioSegment
+from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn, MofNCompleteColumn
 
 CHUNK_PATTERN = re.compile(r"^chapter-(\d+)-chunk-\d+\.mp3$")
 
@@ -89,23 +90,36 @@ def concatenate_book(
         "errors": [],
     }
 
-    for idx, (chapter_num, chunks) in enumerate(sorted(groups.items()), 1):
-        out_name = f"chapter-{chapter_num}.mp3"
-        out_path = output_dir / out_name
+    sorted_groups = sorted(groups.items())
 
-        if skip_existing and out_path.exists() and out_path.stat().st_size > 0:
-            print(f"[{idx}/{stats['total_chapters']}] {out_name} (skipped, already exists)")
-            stats["skipped"] += 1
-            continue
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+        TimeElapsedColumn(),
+        TimeRemainingColumn(),
+    ) as progress:
+        task = progress.add_task("Concatenating", total=len(sorted_groups))
 
-        print(f"[{idx}/{stats['total_chapters']}] {out_name} ({len(chunks)} chunks)")
+        for chapter_num, chunks in sorted_groups:
+            out_name = f"chapter-{chapter_num}.mp3"
+            out_path = output_dir / out_name
+            progress.update(task, description=f"[cyan]{out_name}")
 
-        try:
-            concatenate_chapter(chunks, out_path)
-            stats["concatenated"] += 1
-        except Exception as exc:
-            stats["failed"] += 1
-            stats["errors"].append((out_name, str(exc)))
-            print(f"  ERROR: {exc}")
+            if skip_existing and out_path.exists() and out_path.stat().st_size > 0:
+                stats["skipped"] += 1
+                progress.advance(task)
+                continue
+
+            try:
+                concatenate_chapter(chunks, out_path)
+                stats["concatenated"] += 1
+            except Exception as exc:
+                stats["failed"] += 1
+                stats["errors"].append((out_name, str(exc)))
+
+            progress.advance(task)
 
     return stats

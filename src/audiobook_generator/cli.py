@@ -1,4 +1,6 @@
 import argparse
+import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -21,6 +23,27 @@ from audiobook_generator.tts import (
 )
 
 
+def _check_prerequisites(args) -> None:
+    """Validate environment prerequisites before doing any work."""
+    needs_api_key = args.generate_audio or args.audition
+    needs_ffmpeg = args.concatenate
+
+    if needs_api_key and not os.environ.get("OPENAI_API_KEY"):
+        print("Error: OPENAI_API_KEY is not set.")
+        print("Set it in your environment or in a .env file.")
+        print("  export OPENAI_API_KEY=sk-...")
+        sys.exit(1)
+
+    if needs_ffmpeg and not shutil.which("ffmpeg"):
+        print("Error: ffmpeg is not installed or not on PATH.")
+        print("ffmpeg is required for audio concatenation.")
+        print("Install it:")
+        print("  macOS:  brew install ffmpeg")
+        print("  Ubuntu: sudo apt install ffmpeg")
+        print("  Windows: https://ffmpeg.org/download.html")
+        sys.exit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Extract chapters from a PDF book.")
     parser.add_argument("pdf_path", nargs="?", default=None, help="Path to the PDF file")
@@ -38,9 +61,18 @@ def main():
                         help="Voice direction string for gpt-4o-mini-tts")
     parser.add_argument("--concatenate", action="store_true",
                         help="Concatenate per-chunk MP3s into per-chapter MP3s")
+    parser.add_argument("--all", action="store_true",
+                        help="Run full pipeline: chunk, generate audio, and concatenate")
     parser.add_argument("--no-resume", action="store_true",
                         help="Regenerate all chunks even if MP3 already exists")
     args = parser.parse_args()
+
+    # --all implies --generate-audio and --concatenate
+    if args.all:
+        args.generate_audio = True
+        args.concatenate = True
+
+    _check_prerequisites(args)
 
     # --- Audition mode: generate one chunk and exit ---
     if args.audition:

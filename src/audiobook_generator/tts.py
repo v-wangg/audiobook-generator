@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from openai import OpenAI
+from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn, MofNCompleteColumn
 
 VALID_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"]
 DEFAULT_VOICE = "nova"
@@ -75,32 +76,44 @@ def generate_audio_for_book(
         total_chars=0, estimated_cost_aud=0.0, errors=[],
     )
 
-    for i, chunk_path in enumerate(chunk_files, 1):
-        mp3_name = chunk_path.stem + ".mp3"
-        mp3_path = audio_dir / mp3_name
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+        TimeElapsedColumn(),
+        TimeRemainingColumn(),
+    ) as progress:
+        task = progress.add_task("Generating audio", total=len(chunk_files))
 
-        # Resume support: skip existing non-empty MP3s
-        if skip_existing and mp3_path.exists() and mp3_path.stat().st_size > 0:
-            stats["skipped"] += 1
-            print(f"  [{i}/{stats['total']}] {mp3_name} (skipped, exists)")
-            continue
+        for chunk_path in chunk_files:
+            mp3_name = chunk_path.stem + ".mp3"
+            mp3_path = audio_dir / mp3_name
+            progress.update(task, description=f"[cyan]{mp3_name}")
 
-        text = chunk_path.read_text().strip()
-        if not text:
-            stats["skipped"] += 1
-            print(f"  [{i}/{stats['total']}] {mp3_name} (skipped, empty)")
-            continue
+            # Resume support: skip existing non-empty MP3s
+            if skip_existing and mp3_path.exists() and mp3_path.stat().st_size > 0:
+                stats["skipped"] += 1
+                progress.advance(task)
+                continue
 
-        stats["total_chars"] += len(text)
+            text = chunk_path.read_text().strip()
+            if not text:
+                stats["skipped"] += 1
+                progress.advance(task)
+                continue
 
-        try:
-            synthesize_chunk(client, text, mp3_path, voice=voice, model=model, instructions=instructions)
-            stats["generated"] += 1
-            print(f"  [{i}/{stats['total']}] {mp3_name} ({len(text):,} chars)")
-        except Exception as exc:
-            stats["failed"] += 1
-            stats["errors"].append((chunk_path.name, str(exc)))
-            print(f"  [{i}/{stats['total']}] {mp3_name} FAILED: {exc}")
+            stats["total_chars"] += len(text)
+
+            try:
+                synthesize_chunk(client, text, mp3_path, voice=voice, model=model, instructions=instructions)
+                stats["generated"] += 1
+            except Exception as exc:
+                stats["failed"] += 1
+                stats["errors"].append((chunk_path.name, str(exc)))
+
+            progress.advance(task)
 
     stats["estimated_cost_aud"] = estimate_cost(stats["total_chars"])
     return stats
