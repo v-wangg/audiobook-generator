@@ -24,7 +24,7 @@ Always use ultrathink
 - Split each chapter's text into chunks under 4096 characters, respecting sentence boundaries.
 - **Why**: OpenAI's TTS API has a 4096-character-per-request limit. Splitting on sentence boundaries avoids cutting sentences in half, which would produce awkward audio with unnatural pauses or clipped words.
 
-### Step 4: Audio Generation
+### Step 4: Audio Generation ✅
 - Use **OpenAI TTS** (`gpt-4o-mini-tts` model) to convert each chunk to MP3.
 - Select a voice (e.g. `alloy`, `coral`, `nova`) — audition before committing to a full run.
 - **Why**: `gpt-4o-mini-tts` produces natural-sounding speech, outputs MP3 directly, and is simple to call via the Python SDK. Open-source alternatives (Coqui, Bark) require GPU, more setup, and generally lower quality for long-form narration. Cost is ~$0.015/1K chars.
