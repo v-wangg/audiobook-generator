@@ -1,0 +1,39 @@
+The project's goal is to generate audiobooks from text-based books. To start, we will focus on generating audiobooks from PDFs.
+
+When considering solutions, use context7 to search for best practices and high quality pre-made tools, if they exist, that are easy to use and maintain.
+
+Always use ultrathink
+
+## Current Phase: Step 2 — Chapter Segmentation
+
+## Project Scope
+
+### Step 1: PDF Text Extraction
+- Use **PyMuPDF** to extract text from the PDF.
+- Extract the table of contents via `doc.get_toc()` to identify chapter boundaries (title + starting page number).
+- Map each chapter to its page range.
+- **Why**: PyMuPDF is the most mature Python PDF library and provides `get_toc()` for structured chapter metadata without guessing. Per-page text extraction maps naturally to chapter segmentation.
+
+### Step 2: Chapter Segmentation
+- Using the TOC page ranges, extract text per chapter.
+- Clean the text: strip headers/footers, page numbers, and formatting artifacts that would sound wrong when read aloud.
+- **Why**: PDFs store visual layout, not semantic text — repeated headers, footers, page numbers, and hyphenated line breaks get baked into extracted text and would be read aloud verbatim by TTS if not stripped.
+
+### Step 3: Text Chunking
+- Split each chapter's text into chunks under 4096 characters, respecting sentence boundaries.
+- **Why**: OpenAI's TTS API has a 4096-character-per-request limit. Splitting on sentence boundaries avoids cutting sentences in half, which would produce awkward audio with unnatural pauses or clipped words.
+
+### Step 4: Audio Generation
+- Use **OpenAI TTS** (`gpt-4o-mini-tts` model) to convert each chunk to MP3.
+- Select a voice (e.g. `alloy`, `coral`, `nova`) — audition before committing to a full run.
+- **Why**: `gpt-4o-mini-tts` produces natural-sounding speech, outputs MP3 directly, and is simple to call via the Python SDK. Open-source alternatives (Coqui, Bark) require GPU, more setup, and generally lower quality for long-form narration. Cost is ~$0.015/1K chars.
+
+### Step 5: Audio Concatenation
+- Combine per-chunk MP3 files into one MP3 per chapter using **ffmpeg** (via **pydub**).
+- Output: `chapter-01.mp3`, `chapter-02.mp3`, etc.
+- **Why**: Each API call produces a separate MP3 for one chunk. ffmpeg can concatenate MP3s without re-encoding (lossless join). pydub is a Python wrapper that makes this easy to script.
+
+### Key Decisions
+- **Language**: Python (best library support for PyMuPDF and OpenAI SDK).
+- **TOC fallback**: If the PDF has no embedded TOC, we need a heuristic (e.g. detect large-font "Chapter X" text).
+- **Rate limiting**: Basic retry/backoff logic for OpenAI API calls.
