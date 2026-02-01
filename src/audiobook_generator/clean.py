@@ -105,6 +105,78 @@ def strip_figure_captions(text: str) -> str:
     )
 
 
+def strip_urls(text: str) -> str:
+    """Remove URLs that TTS would spell out character by character.
+
+    Matches http://, https://, and www. URLs. Cleans up double spaces
+    left after removal.
+    """
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"www\.\S+", "", text)
+    text = re.sub(r"  +", " ", text)
+    return text
+
+
+def rejoin_fragmented_lines(text: str) -> str:
+    """Rejoin word-per-line fragments from narrow-column PDF layouts.
+
+    Endnotes and footnotes often have narrow columns that produce one
+    word per line. Detect runs of 3+ consecutive lines where each line
+    is a single short token (≤15 chars, no internal spaces, not ending
+    with sentence punctuation) and join them with spaces.
+    """
+    lines = text.split("\n")
+    result: list[str] = []
+    i = 0
+
+    while i < len(lines):
+        # Check if this starts a fragment run
+        run_start = i
+        while i < len(lines):
+            line = lines[i].strip()
+            # A fragment line: non-empty, single token ≤15 chars,
+            # no internal spaces, doesn't end with sentence punctuation
+            if (
+                line
+                and len(line) <= 15
+                and " " not in line
+                and not line.rstrip(",;:").endswith((".", "!", "?"))
+            ):
+                i += 1
+            else:
+                break
+
+        run_length = i - run_start
+        if run_length >= 3:
+            # Join the fragment run with spaces
+            joined = " ".join(lines[j].strip() for j in range(run_start, i))
+            result.append(joined)
+        else:
+            # Not a fragment run — emit lines as-is
+            for j in range(run_start, i):
+                result.append(lines[j])
+            # Also emit the line that broke the run
+            if i < len(lines):
+                result.append(lines[i])
+                i += 1
+
+    return "\n".join(result)
+
+
+def fix_truncated_decimals(text: str) -> str:
+    """Fix orphaned decimal points between numbers and magnitude words.
+
+    PDF extraction sometimes splits numbers like `$2.5 billion` into
+    `$2. billion`. Remove the orphaned period so TTS reads it naturally.
+    """
+    return re.sub(
+        r"(\d+)\.\s+(billion|million|thousand|percent|hundred)",
+        r"\1 \2",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+
 def strip_footnote_markers(text: str) -> str:
     """Remove superscript-style footnote reference numbers.
 
@@ -134,16 +206,23 @@ def clean_text(text: str, chapter_title: str | None = None) -> str:
     2. strip_page_boundaries — remove page numbers and running headers (needs
        intact line structure, must run before rejoin_broken_lines)
     3. strip_figure_captions — remove visual element descriptions (line-based)
-    4. rejoin_broken_lines — fix hyphenated line breaks
-    5. strip_italic_parens — remove ( used as italic encoding
-    6. strip_footnote_markers — remove superscript reference numbers
-    7. normalize_whitespace — must run last
+    4. strip_urls — remove URLs before fragment rejoining so URL lines don't
+       break up word-per-line runs
+    5. rejoin_fragmented_lines — rejoin word-per-line narrow-column fragments
+    6. rejoin_broken_lines — fix hyphenated line breaks
+    7. strip_italic_parens — remove ( used as italic encoding
+    8. strip_footnote_markers — remove superscript reference numbers
+    9. fix_truncated_decimals — fix orphaned decimal points before magnitude words
+    10. normalize_whitespace — must run last
     """
     text = fix_exclamation_spaces(text)
     text = strip_page_boundaries(text, chapter_title)
     text = strip_figure_captions(text)
+    text = strip_urls(text)
+    text = rejoin_fragmented_lines(text)
     text = rejoin_broken_lines(text)
     text = strip_italic_parens(text)
     text = strip_footnote_markers(text)
+    text = fix_truncated_decimals(text)
     text = normalize_whitespace(text)
     return text

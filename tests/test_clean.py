@@ -3,12 +3,15 @@
 from audiobook_generator.clean import (
     clean_text,
     fix_exclamation_spaces,
+    fix_truncated_decimals,
     normalize_whitespace,
     rejoin_broken_lines,
+    rejoin_fragmented_lines,
     strip_figure_captions,
     strip_footnote_markers,
     strip_italic_parens,
     strip_page_boundaries,
+    strip_urls,
 )
 
 
@@ -182,6 +185,90 @@ class TestNormalizeWhitespace:
     def test_strips_leading_trailing(self):
         text = "\n\n  Hello.\n\n"
         assert normalize_whitespace(text) == "Hello."
+
+
+class TestStripUrls:
+    def test_removes_https_url(self):
+        text = "See https://example.com/page for details."
+        assert strip_urls(text) == "See for details."
+
+    def test_removes_http_url(self):
+        text = "Visit http://example.com today."
+        assert strip_urls(text) == "Visit today."
+
+    def test_removes_www_url(self):
+        text = "Go to www.example.com for more."
+        assert strip_urls(text) == "Go to for more."
+
+    def test_preserves_surrounding_text(self):
+        text = "Baking soda timeline https://goo.gl/k3EG5d is here."
+        assert strip_urls(text) == "Baking soda timeline is here."
+
+    def test_url_at_end_of_line(self):
+        text = "See https://example.com"
+        assert strip_urls(text).strip() == "See"
+
+    def test_multiple_urls(self):
+        text = "Visit https://a.com and https://b.com today."
+        assert strip_urls(text) == "Visit and today."
+
+    def test_cleans_double_spaces(self):
+        text = "before https://example.com after"
+        result = strip_urls(text)
+        assert "  " not in result
+
+
+class TestRejoinFragmentedLines:
+    def test_joins_word_per_line_run(self):
+        text = "Donald\nNorman's\nHuman-centered\ndesign\nconsidered\nharmful"
+        result = rejoin_fragmented_lines(text)
+        assert result == "Donald Norman's Human-centered design considered harmful"
+
+    def test_preserves_sentence_ending_lines(self):
+        text = "First.\nSecond.\nThird."
+        assert rejoin_fragmented_lines(text) == text
+
+    def test_preserves_normal_paragraphs(self):
+        text = "This is a normal paragraph with multiple words per line.\nAnd another line here."
+        assert rejoin_fragmented_lines(text) == text
+
+    def test_preserves_section_headers(self):
+        """Standalone short lines surrounded by blank lines are headers, not fragments."""
+        text = "Some paragraph text.\n\nIntroduction\n\nMore text here."
+        assert rejoin_fragmented_lines(text) == text
+
+    def test_handles_trailing_punctuation_on_fragments(self):
+        text = "word1,\nword2:\nword3\nword4\nword5"
+        # Comma and colon lines break the run, so only word3-word5 could form a run (3 lines)
+        result = rejoin_fragmented_lines(text)
+        assert "word3 word4 word5" in result
+
+    def test_short_run_not_joined(self):
+        """Runs of fewer than 3 lines should not be joined."""
+        text = "hello\nworld\nThis is a normal line."
+        assert rejoin_fragmented_lines(text) == text
+
+
+class TestFixTruncatedDecimals:
+    def test_fixes_billion(self):
+        assert fix_truncated_decimals("$2. billion") == "$2 billion"
+
+    def test_fixes_million(self):
+        assert fix_truncated_decimals("114. million") == "114 million"
+
+    def test_fixes_with_currency(self):
+        assert fix_truncated_decimals("€374. million") == "€374 million"
+
+    def test_preserves_year_sentence(self):
+        text = "in 2015. Yet another thing."
+        assert fix_truncated_decimals(text) == text
+
+    def test_preserves_chapter_heading(self):
+        text = "Chapter 2. First Steps"
+        assert fix_truncated_decimals(text) == text
+
+    def test_case_insensitive(self):
+        assert fix_truncated_decimals("$5. Billion") == "$5 Billion"
 
 
 class TestCleanTextIntegration:
