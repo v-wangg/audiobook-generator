@@ -91,6 +91,40 @@ def strip_page_boundaries(text: str, chapter_title: str | None = None) -> str:
     return text
 
 
+def downcase_allcaps_headers(text: str) -> str:
+    """Convert ALL CAPS section headers to title case.
+
+    Some TTS engines spell out all-caps text letter by letter. Lines that are
+    entirely uppercase words are likely section headers and should be title-cased.
+    Single words under 5 characters are left alone (likely acronyms like JTBD).
+    """
+
+    def _title_if_allcaps(match: re.Match) -> str:
+        line = match.group(0)
+        words = line.split()
+        if all(w.isupper() and w.isalpha() for w in words):
+            if len(words) >= 2 or (len(words) == 1 and len(words[0]) >= 5):
+                return line.title()
+        return line
+
+    return re.sub(r"^[A-Z][A-Z \d']+$", _title_if_allcaps, text, flags=re.MULTILINE)
+
+
+def strip_part_dividers(text: str) -> str:
+    """Remove structural part divider pages from chapter text.
+
+    Book part dividers like ``Part II\\nDemand and Competition`` bleed into
+    chapter text because they fall within a chapter's page range. Only matches
+    ``Part N`` when it appears as a standalone block (preceded by a blank line)
+    to avoid stripping inline mentions.
+    """
+    return re.sub(
+        r"\n\nPart\s+[IVX\d]+\n[^\n]+\n",
+        "\n\n",
+        text,
+    )
+
+
 def strip_figure_captions(text: str) -> str:
     """Remove FIGURE captions including multi-line continuations.
 
@@ -103,6 +137,16 @@ def strip_figure_captions(text: str) -> str:
         text,
         flags=re.MULTILINE,
     )
+
+
+def strip_inline_figure_refs(text: str) -> str:
+    """Remove inline ``(Figure N)`` references meaningless to listeners.
+
+    Figures have no audio equivalent. The existing ``strip_figure_captions``
+    handles ``FIGURE N.`` caption blocks; this catches inline mentions like
+    ``twenty (Figure 1)`` that remain in the text.
+    """
+    return re.sub(r"\s*\(Figure\s+\d+\)", "", text)
 
 
 def strip_urls(text: str) -> str:
@@ -202,22 +246,29 @@ def clean_text(text: str, chapter_title: str | None = None) -> str:
     """Run the full cleaning pipeline on extracted chapter text.
 
     Order matters:
-    1. fix_exclamation_spaces — must run first so all patterns match real spaces
-    2. strip_page_boundaries — remove page numbers and running headers (needs
-       intact line structure, must run before rejoin_broken_lines)
-    3. strip_figure_captions — remove visual element descriptions (line-based)
-    4. strip_urls — remove URLs before fragment rejoining so URL lines don't
-       break up word-per-line runs
-    5. rejoin_fragmented_lines — rejoin word-per-line narrow-column fragments
-    6. rejoin_broken_lines — fix hyphenated line breaks
-    7. strip_italic_parens — remove ( used as italic encoding
-    8. strip_footnote_markers — remove superscript reference numbers
-    9. fix_truncated_decimals — fix orphaned decimal points before magnitude words
-    10. normalize_whitespace — must run last
+    1.   fix_exclamation_spaces — must run first so all patterns match real spaces
+    2.   strip_page_boundaries — remove page numbers and running headers (needs
+         intact line structure, must run before rejoin_broken_lines)
+    2.5  downcase_allcaps_headers — headers are line-based, must run before
+         line-rejoining transforms
+    2.7  strip_part_dividers — structural blocks, needs intact line structure
+    3.   strip_figure_captions — remove visual element descriptions (line-based)
+    3.5  strip_inline_figure_refs — remove inline (Figure N) references
+    4.   strip_urls — remove URLs before fragment rejoining so URL lines don't
+         break up word-per-line runs
+    5.   rejoin_fragmented_lines — rejoin word-per-line narrow-column fragments
+    6.   rejoin_broken_lines — fix hyphenated line breaks
+    7.   strip_italic_parens — remove ( used as italic encoding
+    8.   strip_footnote_markers — remove superscript reference numbers
+    9.   fix_truncated_decimals — fix orphaned decimal points before magnitude words
+    10.  normalize_whitespace — must run last
     """
     text = fix_exclamation_spaces(text)
     text = strip_page_boundaries(text, chapter_title)
+    text = downcase_allcaps_headers(text)
+    text = strip_part_dividers(text)
     text = strip_figure_captions(text)
+    text = strip_inline_figure_refs(text)
     text = strip_urls(text)
     text = rejoin_fragmented_lines(text)
     text = rejoin_broken_lines(text)

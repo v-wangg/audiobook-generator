@@ -2,6 +2,7 @@
 
 from audiobook_generator.clean import (
     clean_text,
+    downcase_allcaps_headers,
     fix_exclamation_spaces,
     fix_truncated_decimals,
     normalize_whitespace,
@@ -9,8 +10,10 @@ from audiobook_generator.clean import (
     rejoin_fragmented_lines,
     strip_figure_captions,
     strip_footnote_markers,
+    strip_inline_figure_refs,
     strip_italic_parens,
     strip_page_boundaries,
+    strip_part_dividers,
     strip_urls,
 )
 
@@ -249,6 +252,96 @@ class TestRejoinFragmentedLines:
         assert rejoin_fragmented_lines(text) == text
 
 
+class TestStripInlineFigureRefs:
+    def test_removes_inline_figure_ref(self):
+        text = "about twenty (Figure 1). This happened next."
+        assert strip_inline_figure_refs(text) == "about twenty. This happened next."
+
+    def test_removes_figure_ref_mid_sentence(self):
+        text = "starts again (Figure 18). It continues."
+        assert strip_inline_figure_refs(text) == "starts again. It continues."
+
+    def test_removes_multi_digit_figure(self):
+        text = "see the chart (Figure 35) for details"
+        assert strip_inline_figure_refs(text) == "see the chart for details"
+
+    def test_preserves_lowercase_figure(self):
+        text = "as in figure 1 above"
+        assert strip_inline_figure_refs(text) == text
+
+    def test_preserves_text_without_figures(self):
+        text = "no figures here at all"
+        assert strip_inline_figure_refs(text) == text
+
+    def test_multiple_refs(self):
+        text = "see (Figure 1) and (Figure 2) for details"
+        assert strip_inline_figure_refs(text) == "see and for details"
+
+
+class TestDowncaseAllcapsHeaders:
+    def test_multi_word_allcaps(self):
+        text = "Some text.\nPUT IT TO WORK\nMore text."
+        result = downcase_allcaps_headers(text)
+        assert "Put It To Work" in result
+
+    def test_single_long_word(self):
+        text = "CHALLENGES"
+        assert downcase_allcaps_headers(text) == "Challenges"
+
+    def test_preserves_short_acronym(self):
+        text = "JTBD"
+        assert downcase_allcaps_headers(text) == "JTBD"
+
+    def test_preserves_three_char_acronym(self):
+        text = "TTS"
+        assert downcase_allcaps_headers(text) == "TTS"
+
+    def test_preserves_inline_text(self):
+        text = "This is a normal sentence with SOME caps."
+        assert downcase_allcaps_headers(text) == text
+
+    def test_preserves_mixed_case_line(self):
+        text = "Chapter One"
+        assert downcase_allcaps_headers(text) == text
+
+    def test_multi_word_header_with_short_words(self):
+        text = "HIRING CRITERIA CONNECT STRUGGLES AND SOLUTIONS"
+        result = downcase_allcaps_headers(text)
+        assert result == "Hiring Criteria Connect Struggles And Solutions"
+
+
+class TestStripPartDividers:
+    def test_removes_part_divider_roman(self):
+        text = "End of chapter.\n\nPart II\nDemand and Competition\n\nAs I've noted"
+        result = strip_part_dividers(text)
+        assert "Part II" not in result
+        assert "Demand and Competition" not in result
+        assert "End of chapter." in result
+        assert "As I've noted" in result
+
+    def test_removes_part_divider_arabic(self):
+        text = "Some text.\n\nPart 3\nThe Final Act\n\nMore text."
+        result = strip_part_dividers(text)
+        assert "Part 3" not in result
+        assert "The Final Act" not in result
+
+    def test_preserves_inline_part_mention(self):
+        text = "Read Parts I to III for background."
+        assert strip_part_dividers(text) == text
+
+    def test_preserves_part_in_sentence(self):
+        text = "Part IV is where the practices begin."
+        assert strip_part_dividers(text) == text
+
+    def test_removes_multi_numeral_part(self):
+        text = "End.\n\nPart XIV\nAdvanced Topics\n\nBegin."
+        result = strip_part_dividers(text)
+        assert "Part XIV" not in result
+        assert "Advanced Topics" not in result
+        assert "End." in result
+        assert "Begin." in result
+
+
 class TestFixTruncatedDecimals:
     def test_fixes_billion(self):
         assert fix_truncated_decimals("$2. billion") == "$2 billion"
@@ -310,3 +403,21 @@ class TestCleanTextIntegration:
         result = clean_text(text)
         assert "(1)" in result
         assert "(2)" in result
+
+    def test_pipeline_strips_inline_figure_refs(self):
+        text = "about twenty (Figure 1). This happened next."
+        result = clean_text(text)
+        assert "(Figure 1)" not in result
+        assert "twenty." in result
+
+    def test_pipeline_downcases_allcaps_headers(self):
+        text = "Some text.\nPUT IT TO WORK\nMore text."
+        result = clean_text(text)
+        assert "PUT IT TO WORK" not in result
+        assert "Put It To Work" in result
+
+    def test_pipeline_strips_part_dividers(self):
+        text = "End of chapter.\n\nPart II\nDemand and Competition\n\nNext chapter."
+        result = clean_text(text)
+        assert "Part II" not in result
+        assert "Demand and Competition" not in result
