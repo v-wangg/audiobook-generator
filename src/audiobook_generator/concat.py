@@ -5,6 +5,17 @@ from pydub import AudioSegment
 from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeElapsedColumn, TimeRemainingColumn, MofNCompleteColumn
 
 CHUNK_PATTERN = re.compile(r"^chapter-(\d+)-chunk-\d+\.mp3$")
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+_LEADING_NUM_RE = re.compile(r"^\d+[\.\:\)\-]\s*")
+
+
+def _slugify(title: str, max_len: int = 60) -> str:
+    """Convert a chapter title to a filesystem-safe slug."""
+    title = _LEADING_NUM_RE.sub("", title)
+    slug = _SLUG_RE.sub("-", title.lower()).strip("-")
+    if len(slug) > max_len:
+        slug = slug[:max_len].rsplit("-", 1)[0]
+    return slug
 
 
 def _group_chunks_by_chapter(audio_dir: Path) -> dict[str, list[Path]]:
@@ -57,6 +68,7 @@ def concatenate_book(
     audio_dir: Path,
     output_dir: Path,
     skip_existing: bool = True,
+    chapter_titles: dict[str, str] | None = None,
 ) -> dict:
     """Concatenate all per-chunk MP3s into per-chapter MP3s.
 
@@ -64,6 +76,9 @@ def concatenate_book(
         audio_dir: Directory containing chunk MP3s (audio-chunked/).
         output_dir: Directory for chapter MP3s (audio-chapters/).
         skip_existing: Skip chapters whose output MP3 already exists and is non-empty.
+        chapter_titles: Optional mapping of zero-padded chapter number to title string.
+            When provided, output files are named ``{num}-{slug}.mp3`` instead of
+            ``chapter-{num}.mp3``.
 
     Returns:
         Stats dict with keys: total_chapters, concatenated, skipped, failed, errors.
@@ -104,7 +119,8 @@ def concatenate_book(
         task = progress.add_task("Concatenating", total=len(sorted_groups))
 
         for chapter_num, chunks in sorted_groups:
-            out_name = f"chapter-{chapter_num}.mp3"
+            slug = _slugify(chapter_titles[chapter_num]) if chapter_titles and chapter_num in chapter_titles else ""
+            out_name = f"{chapter_num}-{slug}.mp3" if slug else f"chapter-{chapter_num}.mp3"
             out_path = output_dir / out_name
             progress.update(task, description=f"[cyan]{out_name}")
 

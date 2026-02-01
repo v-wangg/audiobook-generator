@@ -198,10 +198,15 @@ def main():
             print("\nConcatenating chunks into chapter MP3s...\n")
             chapters_dir = output_dir / "audio-chapters"
             audio_chunked_dir = output_dir / "audio-chunked"
+            chapter_titles = {
+                f"{i:02d}": ch["title"]
+                for i, ch in enumerate(book["chapters"], 1)
+            }
             concat_stats = concatenate_book(
                 audio_dir=audio_chunked_dir,
                 output_dir=chapters_dir,
                 skip_existing=not args.no_resume,
+                chapter_titles=chapter_titles,
             )
             print(f"\nConcatenation done. Concatenated: {concat_stats['concatenated']}, "
                   f"skipped: {concat_stats['skipped']}, failed: {concat_stats['failed']}")

@@ -5,6 +5,7 @@ import pytest
 
 from audiobook_generator.concat import (
     _group_chunks_by_chapter,
+    _slugify,
     concatenate_chapter,
     concatenate_book,
 )
@@ -215,3 +216,82 @@ class TestConcatenateBook:
         assert len(stats["errors"]) == 1
         assert stats["errors"][0][0] == "chapter-01.mp3"
         assert "ffmpeg error" in stats["errors"][0][1]
+
+    @patch("audiobook_generator.concat.concatenate_chapter")
+    def test_chapter_titles_in_filenames(self, mock_concat, tmp_path):
+        audio_dir = tmp_path / "audio-chunked"
+        audio_dir.mkdir()
+        (audio_dir / "chapter-01-chunk-001.mp3").touch()
+        (audio_dir / "chapter-02-chunk-001.mp3").touch()
+
+        out_dir = tmp_path / "audio-chapters"
+        titles = {"01": "The Power of Habit", "02": "Cue, Routine, Reward"}
+        stats = concatenate_book(audio_dir, out_dir, chapter_titles=titles)
+
+        assert stats["concatenated"] == 2
+        call_paths = [c[0][1] for c in mock_concat.call_args_list]
+        assert call_paths[0] == out_dir / "01-the-power-of-habit.mp3"
+        assert call_paths[1] == out_dir / "02-cue-routine-reward.mp3"
+
+    @patch("audiobook_generator.concat.concatenate_chapter")
+    def test_resume_skip_with_titles(self, mock_concat, tmp_path):
+        audio_dir = tmp_path / "audio-chunked"
+        audio_dir.mkdir()
+        (audio_dir / "chapter-01-chunk-001.mp3").touch()
+        (audio_dir / "chapter-02-chunk-001.mp3").touch()
+
+        out_dir = tmp_path / "audio-chapters"
+        out_dir.mkdir()
+        (out_dir / "01-introduction.mp3").write_bytes(b"existing")
+
+        titles = {"01": "Introduction", "02": "Getting Started"}
+        stats = concatenate_book(audio_dir, out_dir, skip_existing=True, chapter_titles=titles)
+
+        assert stats["skipped"] == 1
+        assert stats["concatenated"] == 1
+        call_args = mock_concat.call_args
+        assert call_args[0][1] == out_dir / "02-getting-started.mp3"
+
+    @patch("audiobook_generator.concat.concatenate_chapter")
+    def test_no_titles_falls_back(self, mock_concat, tmp_path):
+        audio_dir = tmp_path / "audio-chunked"
+        audio_dir.mkdir()
+        (audio_dir / "chapter-01-chunk-001.mp3").touch()
+
+        out_dir = tmp_path / "audio-chapters"
+        stats = concatenate_book(audio_dir, out_dir)
+
+        call_path = mock_concat.call_args[0][1]
+        assert call_path == out_dir / "chapter-01.mp3"
+
+
+# ---------------------------------------------------------------------------
+# _slugify
+# ---------------------------------------------------------------------------
+
+class TestSlugify:
+    def test_basic(self):
+        assert _slugify("The Power of Habit") == "the-power-of-habit"
+
+    def test_strips_leading_number(self):
+        assert _slugify("1. Challenges and Hope") == "challenges-and-hope"
+        assert _slugify("22. Tools for JTBD") == "tools-for-jtbd"
+
+    def test_special_chars(self):
+        assert _slugify("Chapter 1: Why We Do What We Do") == "chapter-1-why-we-do-what-we-do"
+
+    def test_colons_and_punctuation(self):
+        assert _slugify("Hello, World! (Part 2)") == "hello-world-part-2"
+
+    def test_empty_string(self):
+        assert _slugify("") == ""
+
+    def test_truncation(self):
+        long = "a " * 50  # 100 chars worth
+        result = _slugify(long, max_len=10)
+        assert len(result) <= 10
+        assert not result.endswith("-")
+
+    def test_unicode(self):
+        result = _slugify("Café résumé")
+        assert result == "caf-r-sum"
