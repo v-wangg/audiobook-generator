@@ -9,6 +9,7 @@ load_dotenv()
 from audiobook_generator.chunk import chunk_text
 from audiobook_generator.clean import clean_text
 from audiobook_generator.extract import extract_book
+from audiobook_generator.concat import concatenate_book
 from audiobook_generator.tts import (
     DEFAULT_MODEL,
     DEFAULT_VOICE,
@@ -35,6 +36,8 @@ def main():
                         help="Generate audio for a single chunk file to test a voice")
     parser.add_argument("--instructions", default=None,
                         help="Voice direction string for gpt-4o-mini-tts")
+    parser.add_argument("--concatenate", action="store_true",
+                        help="Concatenate per-chunk MP3s into per-chapter MP3s")
     parser.add_argument("--no-resume", action="store_true",
                         help="Regenerate all chunks even if MP3 already exists")
     args = parser.parse_args()
@@ -103,7 +106,7 @@ def main():
     for i, chapter in enumerate(book["chapters"], 1):
         (cleaned_dir / f"chapter-{i:02d}.txt").write_text(chapter["text"])
 
-    if args.chunk_only or args.generate_audio:
+    if args.chunk_only or args.generate_audio or args.concatenate:
         max_chunk_size = 0
         total_chunks = 0
         total_chars = 0
@@ -136,7 +139,7 @@ def main():
                 return
 
             print(f"\nGenerating audio with voice '{args.voice}'...\n")
-            audio_dir = output_dir / "audio"
+            audio_dir = output_dir / "audio-chunked"
             audio_dir.mkdir(parents=True, exist_ok=True)
             stats = generate_audio_for_book(
                 chunks_dir=chunks_dir,
@@ -151,6 +154,22 @@ def main():
             if stats["errors"]:
                 print("Errors:")
                 for name, err in stats["errors"]:
+                    print(f"  {name}: {err}")
+
+        if args.concatenate:
+            print("\nConcatenating chunks into chapter MP3s...\n")
+            chapters_dir = output_dir / "audio-chapters"
+            audio_chunked_dir = output_dir / "audio-chunked"
+            concat_stats = concatenate_book(
+                audio_dir=audio_chunked_dir,
+                output_dir=chapters_dir,
+                skip_existing=not args.no_resume,
+            )
+            print(f"\nConcatenation done. Concatenated: {concat_stats['concatenated']}, "
+                  f"skipped: {concat_stats['skipped']}, failed: {concat_stats['failed']}")
+            if concat_stats["errors"]:
+                print("Errors:")
+                for name, err in concat_stats["errors"]:
                     print(f"  {name}: {err}")
     else:
         for i, chapter in enumerate(book["chapters"], 1):
