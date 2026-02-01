@@ -2,6 +2,10 @@ import argparse
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from audiobook_generator.chunk import chunk_text
 from audiobook_generator.clean import clean_text
 from audiobook_generator.extract import extract_book
