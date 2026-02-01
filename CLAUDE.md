@@ -27,10 +27,10 @@ Always use ultrathink
 - ~~**Fragmented word-per-line text in notes**: The PDF's narrow-column layout for endnotes produces single-word lines (`Donald\nNorman's\nHuman-centered\ndesign\nconsidered\nharmful`) that TTS would read with unnatural pauses. `rejoin_broken_lines` only handles `-\n` and `—\n`, not general narrow-column reflow.~~
 - ~~**Truncated decimal numbers**: Extraction artifacts like `$2. billion` (should be `$2.x billion`) and `114. million` — TTS reads these as "two period billion." Likely caused by PDF text extraction splitting a number across elements.~~
 
-**Medium priority:**
-- **Inline `(Figure N)` references**: `strip_figure_captions` removes `FIGURE N.` caption blocks but not inline references like `"twenty (Figure 1)"`. Figures have no audio equivalent — meaningless to a listener.
-- **ALL CAPS section headers**: Headers like `CHALLENGES`, `HOPE`, `ABOUT ME` — some TTS engines spell out all-caps text letter by letter instead of reading them as words. Converting to title case would be safer.
-- **Part divider pages bleed into chapters**: Chapter 2 ends with `Part I\nThe Job to be Done\n...` — structural divider pages that fall within a chapter's page range get included in chapter text.
+**Medium priority:** ✅ All resolved.
+- ~~**Inline `(Figure N)` references**: `strip_figure_captions` removes `FIGURE N.` caption blocks but not inline references like `"twenty (Figure 1)"`. Figures have no audio equivalent — meaningless to a listener.~~
+- ~~**ALL CAPS section headers**: Headers like `CHALLENGES`, `HOPE`, `ABOUT ME` — some TTS engines spell out all-caps text letter by letter instead of reading them as words. Converting to title case would be safer.~~
+- ~~**Part divider pages bleed into chapters**: Chapter 2 ends with `Part I\nThe Job to be Done\n...` — structural divider pages that fall within a chapter's page range get included in chapter text.~~
 
 **Low priority:**
 - **Twitter handles / @-mentions**: e.g. `(@rdkhatch)` — TTS reads awkwardly as "at R D K hatch."
